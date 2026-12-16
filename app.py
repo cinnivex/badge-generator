@@ -317,7 +317,14 @@ def load_svg_as_pdf(company: str, border_colour: str) -> fitz.Document:
     y_card_in_render = int(105 * zoom)
     y_card_in_target = 45
     y_crop_start = y_card_in_render - y_card_in_target + DESIGN_SHIFT_UP
-    img = img.crop((0, y_crop_start, int(TARGET_W), y_crop_start + int(TARGET_H)))
+    # Crop the card region onto a white page. The crop window can run past the
+    # bottom of the rendered SVG (y_crop_start + TARGET_H > render height); PIL
+    # fills any out-of-bounds area with black, which put a black strip on every
+    # PDF and made the live-preview auto-crop include the whole page.
+    src = img.crop((0, y_crop_start, int(TARGET_W),
+                    min(y_crop_start + int(TARGET_H), img.height)))
+    img = Image.new("RGB", (int(TARGET_W), int(TARGET_H)), (255, 255, 255))
+    img.paste(src, (0, 0))
 
     # Paint low-poly pattern over the teal border pixels
     if is_lowpoly:
