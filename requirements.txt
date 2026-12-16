@@ -1,0 +1,6 @@
+Flask>=3.0,<4.0
+PyMuPDF>=1.24,<3.0
+Pillow>=10.2
+python-barcode>=0.15
+numpy>=1.26
+gunicorn>=21.2

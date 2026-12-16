@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Employee Badge Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --navy:   #0B3559;
+    --green:  #3A8B3E;
+    --light:  #F4F6F8;
+    --white:  #FFFFFF;
+    --border: #DDE2E8;
+    --muted:  #6B7685;
+    --text:   #1A2332;
+    --radius: 10px;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--light); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
+  header { background: var(--navy); padding: 18px 32px; display: flex; align-items: center; gap: 14px; }
+  .logo-mark { width: 36px; height: 36px; background: var(--green); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .logo-mark svg { width: 20px; height: 20px; }
+  header h1 { font-size: 16px; font-weight: 600; color: white; }
+  header p { font-size: 12px; color: rgba(255,255,255,0.55); margin-top: 1px; }
+  main { flex: 1; padding: 36px 24px; max-width: 560px; margin: 0 auto; width: 100%; transition: max-width 0.2s ease; }
+  /* When the Single tab is active, widen the page to fit the live preview panel */
+  body.single-wide main { max-width: 940px; }
+  .card { background: var(--white); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  /* Single panel: form on the left, live preview on the right */
+  .single-layout { display: flex; gap: 28px; align-items: flex-start; }
+  .single-form { flex: 1 1 0; min-width: 0; }
+  .preview-pane {
+    flex: 0 0 300px; position: sticky; top: 24px; align-self: flex-start;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--light);
+    padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .preview-pane .pv-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); align-self: flex-start; }
+  .preview-frame {
+    width: 100%; aspect-ratio: 54 / 86; border-radius: 10px; overflow: hidden;
+    background: #fff; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center; position: relative;
+  }
+  .preview-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .preview-frame .pv-spinner {
+    position: absolute; width: 26px; height: 26px; border: 3px solid var(--border);
+    border-top-color: var(--green); border-radius: 50%; animation: pv-spin 0.7s linear infinite;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .preview-frame.loading .pv-spinner { opacity: 1; }
+  .preview-frame.loading img { opacity: 0.45; }
+  @keyframes pv-spin { to { transform: rotate(360deg); } }
+  .pv-hint { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4; }
+  @media (max-width: 760px) {
+    body.single-wide main { max-width: 560px; }
+    .single-layout { flex-direction: column; }
+    .preview-pane { flex-basis: auto; width: 100%; position: static; }
+    .preview-frame { max-width: 260px; margin: 0 auto; }
+  }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab { flex: 1; padding: 14px 16px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px; border: none; background: none; border-bottom: 2px solid transparent; transition: all 0.15s; font-family: 'DM Sans', sans-serif; }
+  .tab:hover { color: var(--navy); background: var(--light); }
+  .tab.active { color: var(--navy); border-bottom-color: var(--green); background: rgba(58,139,62,0.04); }
+  .tab svg { width: 16px; height: 16px; }
+  .panel { padding: 28px; display: none; }
+  .panel.active { display: block; }
+  .field { margin-bottom: 16px; }
+  label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 7px; }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius);
+    font-size: 14px; font-family: 'DM Sans', sans-serif; color: var(--text); background: var(--white);
+    outline: none; transition: border-color 0.15s; appearance: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--green); }
+  .select-wrap { position: relative; }
+  .select-wrap::after { content: '▾'; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); font-size: 13px; }
+  .tenure-hint { font-size: 11px; color: var(--muted); margin-top: 5px; font-family: 'DM Mono', monospace; }
+  .tenure-swatches { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .swatch { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.15); flex-shrink: 0; }
+  .drop-zone { border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 22px 16px; text-align: center; cursor: pointer; transition: all 0.15s; position: relative; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--green); background: rgba(58,139,62,0.03); }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon { width: 32px; height: 32px; background: var(--light); border-radius: 8px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; }
+  .drop-icon svg { width: 18px; height: 18px; stroke: var(--muted); }
+  .drop-title { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 3px; }
+  .drop-sub { font-size: 12px; color: var(--muted); }
+  .drop-zone.has-file { border-color: var(--green); border-style: solid; }
+  .drop-zone.has-file .drop-icon { background: rgba(58,139,62,0.1); }
+  .drop-zone.has-file .drop-icon svg { stroke: var(--green); }
+  .template-bar { background: var(--light); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; gap: 12px; }
+  .template-bar-text strong { display: block; font-weight: 500; color: var(--text); margin-bottom: 2px; font-size: 13px; }
+  .template-bar-text span { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .btn-outline { padding: 7px 14px; font-size: 12px; font-weight: 500; border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--navy); cursor: pointer; white-space: nowrap; font-family: 'DM Sans', sans-serif; display: flex; align-items: center; gap: 5px; text-decoration: none; transition: all 0.15s; }
+  .btn-outline:hover { border-color: var(--navy); background: var(--light); }
+  .btn-outline svg { width: 13px; height: 13px; stroke: currentColor; }
+  .csv-preview { background: var(--light); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 14px; display: none; }
+  .csv-preview-header { padding: 9px 14px; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+  .csv-preview-header span { font-weight: 400; text-transform: none; letter-spacing: 0; font-family: 'DM Mono', monospace; }
+  .csv-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .csv-table th { padding: 7px 14px; text-align: left; font-weight: 500; color: var(--muted); font-size: 11px; background: rgba(0,0,0,0.02); border-bottom: 1px solid var(--border); }
+  .csv-table td { padding: 7px 14px; color: var(--text); border-bottom: 1px solid rgba(0,0,0,0.04); font-family: 'DM Mono', monospace; font-size: 12px; }
+  .csv-table tr:last-child td { border-bottom: none; }
+  .btn-primary { width: 100%; padding: 13px; background: var(--navy); color: white; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; font-family: 'DM Sans', sans-serif; cursor: pointer; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s; }
+  .btn-primary:hover { background: #0d3f68; }
+  .btn-primary:disabled { background: var(--muted); cursor: not-allowed; }
+  .btn-primary svg { width: 16px; height: 16px; stroke: white; flex-shrink: 0; }
+  .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes indet { 0% { background-position: 0 0; } 100% { background-position: 40px 0; } }
+  #b-progress-bar.indeterminate {
+    background-image: repeating-linear-gradient(45deg,
+      var(--accent) 0, var(--accent) 10px,
+      color-mix(in srgb, var(--accent) 70%, white) 10px,
+      color-mix(in srgb, var(--accent) 70%, white) 20px) !important;
+    background-size: 40px 40px;
+    animation: indet 1s linear infinite;
+  }
+  .alert { padding: 11px 14px; border-radius: var(--radius); font-size: 13px; margin-top: 14px; display: none; line-height: 1.5; }
+  .alert.error   { background: #fdf0ef; border: 1px solid #f5c6c2; color: #C0392B; }
+  .alert.success { background: #edf7ee; border: 1px solid #b8deba; color: #1e6b22; }
+  .alert.warning { background: #fef9ec; border: 1px solid #f8d98a; color: #7a4f00; }
+  .naming-tip { background: rgba(58,139,62,0.06); border: 1px solid rgba(58,139,62,0.2); border-radius: var(--radius); padding: 12px 14px; margin-top: 10px; font-size: 12px; color: var(--text); line-height: 1.6; }
+  .naming-tip strong { color: var(--green); font-weight: 600; }
+  .naming-tip code { background: rgba(0,0,0,0.06); padding: 1px 5px; border-radius: 4px; font-family: 'DM Mono', monospace; font-size: 11px; }
+  footer { text-align: center; padding: 20px; font-size: 12px; color: var(--muted); }
+  .photos-info { font-size: 12px; color: var(--muted); margin-top: 8px; display: none; }
+
+  /* ── Photo preview + adjust ──────────────────────────────────────────────── */
+  .photo-preview-row { display: none; align-items: center; gap: 14px; margin-top: 12px; }
+  .photo-preview-row.active { display: flex; }
+  .photo-preview-circle {
+    width: 72px; height: 72px; border-radius: 50%; border: 2px solid #000;
+    overflow: hidden; flex-shrink: 0; background: var(--light);
+  }
+  .photo-preview-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-preview-text { flex: 1; min-width: 0; }
+  .photo-preview-text .pp-name { font-size: 13px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .photo-preview-text .pp-hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .btn-adjust {
+    border: 1px solid var(--border); background: #fff; color: var(--text);
+    border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: inherit; flex-shrink: 0; transition: border-color .15s, background .15s;
+  }
+  .btn-adjust:hover { border-color: var(--green); background: rgba(58,139,62,0.06); }
+
+  /* Modal */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal-box {
+    background: #fff; border-radius: 16px; padding: 24px; width: 100%; max-width: 420px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-box h3 { margin: 0 0 4px; font-size: 18px; }
+  .modal-box .modal-sub { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .crop-stage {
+    position: relative; width: 320px; height: 320px; margin: 0 auto 16px;
+    background: #f0f0f0; border-radius: 12px; overflow: hidden; touch-action: none; cursor: grab;
+  }
+  .crop-stage.dragging { cursor: grabbing; }
+  .crop-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .crop-mask {
+    position: absolute; inset: 0; pointer-events: none;
+    box-shadow: 0 0 0 999px rgba(255,255,255,0.78);
+    border-radius: 50%; border: 2px solid #000;
+  }
+  .crop-controls { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .crop-controls label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .crop-controls input[type="range"] { flex: 1; }
+  .modal-actions { display: flex; gap: 10px; }
+  .modal-actions button { flex: 1; padding: 11px; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; border: none; }
+  .modal-btn-reset { background: var(--light); color: var(--text); border: 1px solid var(--border) !important; }
+  .modal-btn-cancel { background: var(--light); color: var(--muted); border: 1px solid var(--border) !important; }
+  .modal-btn-done { background: var(--green); color: #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo-mark">
+    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round">
+      <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.5" fill="none"/><path d="M5 19c0-2.2 1.8-4 4-4"/><line x1="13" y1="9" x2="19" y2="9"/><line x1="13" y1="13" x2="17" y2="13"/>
+    </svg>
+  </div>
+  <div>
+    <h1>Employee Badge Generator</h1>
+    <p>Create print-ready badge PDFs instantly</p>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('single')" id="tab-single">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        Single badge
+      </button>
+      <button class="tab" onclick="switchTab('bulk')" id="tab-bulk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="7" r="3"/><path d="M3 19c0-3 2.7-5 6-5"/><circle cx="17" cy="9" r="3"/><path d="M13 19c0-3 1.8-5 4-5s4 2 4 5"/></svg>
+        Bulk badges
+      </button>
+    </div>
+
+    <!-- SINGLE -->
+    <div class="panel active" id="panel-single">
+     <div class="single-layout">
+      <div class="single-form">
+      <div class="field">
+        <label>Company</label>
+        <div class="select-wrap">
+          <select id="s-company"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Full name</label>
+        <input type="text" id="s-name" placeholder="Jane Smith" />
+      </div>
+      <div class="field">
+        <label>Employee ID <span style="font-weight:400;font-family:'DM Mono',monospace;color:var(--muted)">(numbers only — EMP added automatically)</span></label>
+        <input type="number" id="s-id" placeholder="600" min="0" inputmode="numeric" />
+      </div>
+      <div class="field">
+        <label>Years of service</label>
+        <input type="number" id="s-tenure" placeholder="0" min="0" value="0" />
+        <div class="tenure-swatches">
+          <div class="swatch"><div class="swatch-dot" style="background:#00978A"></div>0–4 yrs</div>
+          <div class="swatch"><div class="swatch-dot" style="background:#FF9902"></div>5–9 yrs</div>
+          <div class="swatch"><div class="swatch-dot" style="background:#ff5757"></div>10–14 yrs</div>
+          <div class="swatch"><div class="swatch-dot" style="background:#cb6ce6"></div>15–19 yrs</div>
+          <div class="swatch"><div class="swatch-dot" style="background:#d9d9d9"></div>20+ yrs</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>Photo</label>
+                <label>Photo background <span style="font-weight:400;font-family:'DM Mono',monospace;color:var(--muted)">(choose method below)</span></label>
+        <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+          <a href="https://www.remove.bg" target="_blank" rel="noopener"
+             title="Remove the background there, then upload the result here using 'Already cut out'"
+             style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-weight:400;color:var(--fg);text-decoration:none;white-space:nowrap">
+            🔗 remove.bg <span style="font-size:11px;color:var(--muted)">(use if in-browser results are poor)</span>
+          </a>
+          <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;font-weight:400;color:var(--fg)" id="s-mode-wasm-label">
+            <input type="radio" name="s-bg-mode" id="s-mode-wasm" value="wasm" checked style="width:14px;height:14px">
+            In-browser (no API key)
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;font-weight:400;color:var(--fg)" id="s-mode-precut-label">
+            <input type="radio" name="s-bg-mode" id="s-mode-precut" value="precut" style="width:14px;height:14px">
+            Already cut out (add background only)
+          </label>
+        </div>
+        <div id="s-wasm-status" style="display:none;font-size:12px;color:var(--muted);margin-bottom:8px">⏳ Loading AI model...</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
+          <input type="color" id="s-bg-colour-picker" value="#7BA1C6"
+                 style="width:44px;height:36px;padding:2px;border:1px solid var(--border);border-radius:6px;cursor:pointer;background:none">
+          <div id="s-gradient-preview" style="width:44px;height:36px;border-radius:6px;border:1px solid var(--border);background:radial-gradient(circle,#cad9e8 0%,#7BA1C6 100%)"></div>
+          <input type="text"  id="s-bg-colour-text"   value="#7BA1C6" maxlength="7"
+                 style="width:90px;font-family:'DM Mono',monospace;font-size:13px"
+                 oninput="syncColour('s','text')" />
+          <label style="display:flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--fg);cursor:pointer">
+            <input type="checkbox" id="s-bg-enabled" checked style="width:15px;height:15px">
+            Replace background
+          </label>
+        </div>
+        <div class="drop-zone" id="s-photo-zone">
+          <input type="file" id="s-photo" accept="image/*" onchange="handleFile(this,'s-photo-zone','s-photo-name')">
+          <div class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
+          <div class="drop-title" id="s-photo-name">Click to choose photo</div>
+          <div class="drop-sub">JPG or PNG · Square crop works best</div>
+        </div>
+        <div class="photo-preview-row" id="s-photo-preview">
+          <div class="photo-preview-circle"><img id="s-photo-thumb" alt="" /></div>
+          <div class="photo-preview-text">
+            <div class="pp-name" id="s-photo-pp-name"></div>
+            <div class="pp-hint">Preview of the badge crop</div>
+          </div>
+          <button type="button" class="btn-adjust" onclick="openAdjust()">Adjust</button>
+        </div>
+      </div>
+
+  <div id="s-alert" class="alert"></div>
+      <div style="display:flex;gap:10px;align-items:stretch">
+        <button class="btn-primary" onclick="generateSingle()" id="s-btn" style="flex:1">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          Download badge PDF
+        </button>
+        <button class="btn-secondary" onclick="exportPhoto()" id="s-export-photo-btn"
+                style="display:none;flex-shrink:0;padding:0 18px;border-radius:10px;border:1px solid var(--border);background:#fff;color:var(--text);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;gap:6px;align-items:center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/><path d="M12 14v7m-3-3l3 3 3-3"/></svg>
+          Export photo
+        </button>
+      </div>
+      </div><!-- /single-form -->
+
+      <aside class="preview-pane" id="s-preview-pane">
+        <div class="pv-label">Live preview</div>
+        <div class="preview-frame" id="s-preview-frame">
+          <div class="pv-spinner"></div>
+          <img id="s-preview-img" alt="Badge preview" />
+        </div>
+        <div class="pv-hint" id="s-preview-hint">Updates as you fill in the fields</div>
+      </aside>
+     </div><!-- /single-layout -->
+    </div>
+
+    <!-- BULK -->
+    <div class="panel" id="panel-bulk">
+      <div class="field">
+        <label>Company</label>
+        <div class="select-wrap">
+          <select id="b-company"></select>
+        </div>
+      </div>
+
+      <div class="template-bar">
+        <div class="template-bar-text">
+          <strong>Need the CSV template?</strong>
+          <span>name, employee_id, tenure — fill in Excel, save as CSV</span>
+        </div>
+        <a href="/download_template" class="btn-outline">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download template
+        </a>
+      </div>
+
+      <div class="field">
+        <label>Upload CSV</label>
+        <div class="drop-zone" id="b-csv-zone">
+          <input type="file" id="b-csv" accept=".csv,text/csv" onchange="handleCsvSelect(this)">
+          <div class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></div>
+          <div class="drop-title" id="b-csv-name">Click to upload CSV</div>
+          <div class="drop-sub">Exported from Excel or Google Sheets</div>
+        </div>
+        <div class="csv-preview" id="csv-preview">
+          <div class="csv-preview-header">Preview <span id="csv-count"></span></div>
+          <table class="csv-table" id="csv-table"></table>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Upload photos</label>
+                <label>Photo background colour <span style="font-weight:400;font-family:'DM Mono',monospace;color:var(--muted)">(optional — choose removal method below)</span></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;font-weight:400;color:var(--fg)">
+            <input type="radio" name="b-bg-mode" id="b-mode-wasm" value="wasm" checked style="width:14px;height:14px">
+            In-browser removal
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:13px;font-weight:400;color:var(--fg)">
+            <input type="radio" name="b-bg-mode" id="b-mode-precut" value="precut" style="width:14px;height:14px">
+            Already cut out (add background only)
+          </label>
+        </div>
+        <div id="b-wasm-status" style="display:none;font-size:12px;color:var(--muted);margin-bottom:8px">⏳ Loading AI model...</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">
+          <input type="color" id="b-bg-colour-picker" value="#7BA1C6"
+                 style="width:44px;height:36px;padding:2px;border:1px solid var(--border);border-radius:6px;cursor:pointer;background:none">
+          <div id="b-gradient-preview" style="width:44px;height:36px;border-radius:6px;border:1px solid var(--border);background:radial-gradient(circle,#cad9e8 0%,#7BA1C6 100%)"></div>
+          <input type="text"  id="b-bg-colour-text"   value="#7BA1C6" maxlength="7"
+                 style="width:90px;font-family:'DM Mono',monospace;font-size:13px"
+                 oninput="syncColour('b','text')" />
+          <label style="display:flex;align-items:center;gap:6px;margin:0;text-transform:none;letter-spacing:0;font-size:13px;font-weight:400;color:var(--fg);cursor:pointer">
+            <input type="checkbox" id="b-bg-enabled" checked style="width:15px;height:15px">
+            Replace background
+          </label>
+        </div>
+        <div class="drop-zone" id="b-photos-zone">
+          <input type="file" id="b-photos" accept="image/*" multiple onchange="handlePhotosSelect(this)">
+          <div class="drop-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>
+          <div class="drop-title" id="b-photos-name">Click to choose photos</div>
+          <div class="drop-sub">Select all employee photos at once</div>
+        </div>
+        <div class="photos-info" id="photos-info"></div>
+        <div class="naming-tip">
+          <strong>Photo naming:</strong> Name each file after the employee ID (<code>EMP001.jpg</code>) or name (<code>Jane_Smith.jpg</code>).
+        </div>
+      </div>
+
+      <div id="b-alert" class="alert"></div>
+      <div id="b-progress-wrap" style="display:none;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px">
+          <span id="b-progress-label">Generating badges...</span>
+          <span id="b-progress-count"></span>
+        </div>
+        <div style="background:var(--border);border-radius:99px;height:8px;overflow:hidden">
+          <div id="b-progress-bar" style="height:100%;width:0%;background:var(--accent);border-radius:99px;transition:width 0.3s ease"></div>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="generateBulk()" id="b-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Generate &amp; download ZIP
+      </button>
+    </div>
+  </div>
+</main>
+
+<footer>Badge Generator · Place templates_svg/ folder next to app.py</footer>
+
+<div class="modal-overlay" id="adjust-modal">
+  <div class="modal-box">
+    <h3>Adjust photo</h3>
+    <div class="modal-sub">Drag to reposition · scroll or use the slider to zoom</div>
+    <div class="crop-stage" id="crop-stage">
+      <canvas id="crop-canvas" width="320" height="320"></canvas>
+      <div class="crop-mask"></div>
+    </div>
+    <div class="crop-controls">
+      <label>Zoom</label>
+      <input type="range" id="crop-zoom" min="0.2" max="4" step="0.01" value="1">
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn-cancel" onclick="closeAdjust(false)">Cancel</button>
+      <button class="modal-btn-reset" onclick="resetAdjust()">Reset</button>
+      <button class="modal-btn-done" onclick="closeAdjust(true)">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Load companies on startup
+fetch('/companies').then(r => r.json()).then(list => {
+  ['s-company','b-company'].forEach(id => {
+    const sel = document.getElementById(id);
+    list.forEach(c => {
+      const o = document.createElement('option');
+      o.value = o.textContent = c;
+      sel.appendChild(o);
+    });
+  });
+  // Page opens on the Single tab — widen and draw the first preview
+  document.body.classList.add('single-wide');
+  schedulePreview(0);
+}).catch(()=>{});
+
+// ── Wire Single-tab fields to the live preview ────────────────────────────────
+(function wirePreview(){
+  const typed = ['s-name','s-id'];               // debounce typing
+  const instant = ['s-company','s-tenure'];      // refresh immediately
+  typed.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', () => schedulePreview(450));
+  });
+  instant.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => schedulePreview(0));
+    if (el) el.addEventListener('input',  () => schedulePreview(120));
+  });
+  // Background controls affect the photo rendering
+  ['s-bg-enabled','s-mode-wasm','s-mode-precut'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', () => schedulePreview(120));
+  });
+  const bgText = document.getElementById('s-bg-colour-text');
+  if (bgText) bgText.addEventListener('input', () => schedulePreview(500));
+})();
+
+function switchTab(tab) {
+  ['single','bulk'].forEach(t => {
+    document.getElementById('panel-'+t).classList.toggle('active', t===tab);
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+  });
+  // Widen the page for the live preview only on the Single tab
+  document.body.classList.toggle('single-wide', tab==='single');
+  if (tab==='single') schedulePreview(0);
+}
+
+// ── Live preview (Single tab) ─────────────────────────────────────────────────
+let previewTimer = null;
+let previewSeq   = 0;   // guards against out-of-order responses
+
+function schedulePreview(delay) {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(refreshPreview, delay == null ? 450 : delay);
+}
+
+async function refreshPreview() {
+  const frame = document.getElementById('s-preview-frame');
+  const imgEl = document.getElementById('s-preview-img');
+  if (!frame || !imgEl) return;
+
+  const fd = new FormData();
+  fd.append('name',        document.getElementById('s-name').value.trim());
+  fd.append('employee_id', document.getElementById('s-id').value.trim());
+  fd.append('company',     document.getElementById('s-company').value);
+  fd.append('tenure',      document.getElementById('s-tenure').value || '0');
+
+  // Attach the current processed photo if one is loaded.
+  // Priority: adjusted crop > normalised upload. For WASM background removal we
+  // composite client-side first so the preview matches the final badge; precut
+  // PNGs are sent as-is (server composites the gradient).
+  const bgEnabled = document.getElementById('s-bg-enabled').checked;
+  const bgColour  = document.getElementById('s-bg-colour-text').value;
+  const modeWasm  = document.getElementById('s-mode-wasm')  && document.getElementById('s-mode-wasm').checked;
+  const modePrecut= document.getElementById('s-mode-precut')&& document.getElementById('s-mode-precut').checked;
+
+  let photoBlob = null;
+  if (adjustedPhotoBlob) {
+    photoBlob = new File([adjustedPhotoBlob],
+                 adjustedPhotoBlob.type === 'image/png' ? 'photo.png' : 'photo.jpg',
+                 {type: adjustedPhotoBlob.type || 'image/jpeg'});
+  } else {
+    const nf = document.getElementById('s-photo')._normalisedFile
+             || document.getElementById('s-photo').files[0];
+    if (nf) photoBlob = nf;
+  }
+
+  if (photoBlob) {
+    try {
+      if (bgEnabled && modeWasm && bgColour) {
+        // Composite in-browser so the preview shows the real gradient result
+        photoBlob = await removeBackgroundWasm(photoBlob, bgColour, null);
+      } else if (bgEnabled && modePrecut && bgColour) {
+        fd.append('bg_colour', bgColour);   // server composites the gradient
+      }
+    } catch(e) { /* fall back to the raw photo on any WASM failure */ }
+    fd.append('photo', photoBlob, photoBlob.name || 'photo.jpg');
+  }
+
+  const seq = ++previewSeq;
+  frame.classList.add('loading');
+  try {
+    const resp = await fetch('/preview', {method:'POST', body:fd});
+    if (seq !== previewSeq) return;            // a newer request superseded this one
+    if (!resp.ok) { frame.classList.remove('loading'); return; }
+    const blob = await resp.blob();
+    if (seq !== previewSeq) return;
+    const url = URL.createObjectURL(blob);
+    if (imgEl._lastUrl) URL.revokeObjectURL(imgEl._lastUrl);
+    imgEl._lastUrl = url;
+    imgEl.src = url;
+  } catch(e) {
+    /* network error — leave the last good preview in place */
+  } finally {
+    if (seq === previewSeq) frame.classList.remove('loading');
+  }
+}
+
+// ── EXIF orientation fix ──────────────────────────────────────────────────────
+// Normalise EXIF orientation in the browser before any processing.
+// Some browsers honour EXIF when drawing to canvas, others don't — this ensures
+// the image is always physically rotated to match its display orientation.
+async function normaliseOrientation(file) {
+  // Physically bake EXIF orientation into the pixels using the browser's own
+  // decoder (imageOrientation:'from-image' reliably applies the EXIF tag across
+  // modern browsers). The output canvas has no EXIF, so downstream steps
+  // (rotateCW90, WASM) must NOT re-apply orientation — they use 'none'.
+  // IMPORTANT: preserve PNG transparency — a transparent "already cut out" photo
+  // must NOT be flattened to JPEG (which fills transparent pixels with black).
+  const isPng = file.type === 'image/png' || /\.png$/i.test(file.name || '');
+  try {
+    const img = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const canvas = document.createElement('canvas');
+    canvas.width  = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    const outType = isPng ? 'image/png' : 'image/jpeg';
+    const outName = isPng ? (file.name || 'photo.png') : (file.name || 'photo.jpg');
+    return await new Promise(resolve =>
+      canvas.toBlob(
+        blob => resolve(blob ? new File([blob], outName, {type: outType}) : file),
+        outType, 0.95));
+  } catch (e) {
+    return file;  // fall back to original on any failure
+  }
+}
+let adjustedPhotoBlob = null;   // holds the repositioned photo (null = use original)
+const cropState = {
+  img: null,          // the source Image element (original upload)
+  zoom: 1, minZoom: 0.2,
+  offsetX: 0, offsetY: 0,   // pan offset in canvas px
+  dragging: false, lastX: 0, lastY: 0,
+  fileName: '',
+};
+
+function handleFile(input, zoneId, nameId) {
+  if (input.files[0]) {
+    document.getElementById(nameId).textContent = input.files[0].name;
+    document.getElementById(zoneId).classList.add('has-file');
+    // Single-photo flow: load preview + enable Adjust
+    if (input.id === 's-photo') {
+      adjustedPhotoBlob = null;       // reset any prior adjustment
+      normaliseOrientation(input.files[0]).then(normFile => {
+        // Store the normalised file so all downstream paths use it
+        input._normalisedFile = normFile;
+        loadPhotoPreview(normFile);
+        schedulePreview(120);         // refresh the live badge preview
+      });
+    }
+  }
+}
+
+function loadPhotoPreview(file) {
+  cropState.fileName = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      cropState.img = img;
+      // Show the circular preview using the original (centred) crop
+      renderThumb();
+      document.getElementById('s-photo-pp-name').textContent = file.name;
+      document.getElementById('s-photo-preview').classList.add('active');
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// Render the small circular thumbnail from current crop settings (or centred default)
+function renderThumb() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 144;
+  drawCropToCanvas(c, 144);
+  document.getElementById('s-photo-thumb').src = c.toDataURL('image/jpeg', 0.9);
+}
+
+// Compute the default fit so the image fills the square (cover), centred
+function defaultFit(size) {
+  const img = cropState.img;
+  const scale = Math.max(size / img.width, size / img.height);
+  return { scale, w: img.width * scale, h: img.height * scale };
+}
+
+// Draw the current crop (zoom + pan) onto a square canvas of given size
+function drawCropToCanvas(canvas, size) {
+  const ctx = canvas.getContext('2d');
+  const img = cropState.img;
+  ctx.clearRect(0, 0, size, size);
+  if (!img) { ctx.fillStyle = '#f0f0f0'; ctx.fillRect(0, 0, size, size); return; }
+  const fit  = defaultFit(size);
+  const drawW = fit.w * cropState.zoom;
+  const drawH = fit.h * cropState.zoom;
+  const ratio = size / 320;
+  const ox = cropState.offsetX * ratio;
+  const oy = cropState.offsetY * ratio;
+  const x = (size - drawW) / 2 + ox;
+  const y = (size - drawH) / 2 + oy;
+  const zoomed_out = drawW < size || drawH < size;
+  if (zoomed_out) {
+    // Draw a checkerboard to show transparent/background area
+    const sq = Math.max(8, Math.round(size / 20));
+    for (let row = 0; row * sq < size; row++) {
+      for (let col = 0; col * sq < size; col++) {
+        ctx.fillStyle = (row + col) % 2 === 0 ? '#e8e8e8' : '#d0d0d0';
+        ctx.fillRect(col * sq, row * sq, sq, sq);
+      }
+    }
+  } else {
+    ctx.fillStyle = '#f0f0f0';
+    ctx.fillRect(0, 0, size, size);
+  }
+  ctx.drawImage(img, x, y, drawW, drawH);
+  if (zoomed_out && size === 320) {
+    // Dashed outline showing image boundary in the preview stage only
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,120,255,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(x + 0.75, y + 0.75, drawW - 1.5, drawH - 1.5);
+    ctx.restore();
+  }
+}
+
+// Clamp pan — when zoomed in, keep image covering the frame.
+// When zoomed out (image smaller than frame), allow free panning within 1.5× the frame.
+function clampOffsets() {
+  const size = 320;
+  const fit  = defaultFit(size);
+  const drawW = fit.w * cropState.zoom;
+  const drawH = fit.h * cropState.zoom;
+  if (drawW >= size) {
+    // Zoomed in: clamp so image always covers frame
+    const maxX = (drawW - size) / 2;
+    cropState.offsetX = Math.max(-maxX, Math.min(maxX, cropState.offsetX));
+  } else {
+    // Zoomed out: allow panning up to half-frame beyond centre
+    const limitX = size * 0.75;
+    cropState.offsetX = Math.max(-limitX, Math.min(limitX, cropState.offsetX));
+  }
+  if (drawH >= size) {
+    const maxY = (drawH - size) / 2;
+    cropState.offsetY = Math.max(-maxY, Math.min(maxY, cropState.offsetY));
+  } else {
+    const limitY = size * 0.75;
+    cropState.offsetY = Math.max(-limitY, Math.min(limitY, cropState.offsetY));
+  }
+}
+
+function openAdjust() {
+  if (!cropState.img) return;
+  cropState.minZoom = 0.2;  // allow zooming out beyond the image bounds
+  document.getElementById('crop-zoom').min = 0.2;
+  document.getElementById('crop-zoom').value = cropState.zoom;
+  document.getElementById('adjust-modal').classList.add('active');
+  drawStage();
+}
+
+function drawStage() {
+  clampOffsets();
+  drawCropToCanvas(document.getElementById('crop-canvas'), 320);
+}
+
+function resetAdjust() {
+  cropState.zoom = 1;
+  cropState.offsetX = 0;
+  cropState.offsetY = 0;
+  document.getElementById('crop-zoom').value = 1;
+  drawStage();
+}
+
+function closeAdjust(apply) {
+  document.getElementById('adjust-modal').classList.remove('active');
+  if (apply && cropState.img) {
+    // Render the square crop the user composed
+    const composed = document.createElement('canvas');
+    composed.width = composed.height = 800;
+    drawCropToCanvas(composed, 800);
+    // In precut mode save as PNG (no background fill) so transparency is preserved
+    // for the gradient compositing step on export/badge generation.
+    const isPrecut = document.getElementById('s-mode-precut') && document.getElementById('s-mode-precut').checked;
+    if (isPrecut) {
+      const transparent = document.createElement('canvas');
+      transparent.width = transparent.height = 800;
+      const tctx = transparent.getContext('2d');
+      const fit = defaultFit(800);
+      const drawW = fit.w * cropState.zoom;
+      const drawH = fit.h * cropState.zoom;
+      const ratio = 800 / 320;
+      const ox = cropState.offsetX * ratio;
+      const oy = cropState.offsetY * ratio;
+      const x = (800 - drawW) / 2 + ox;
+      const y = (800 - drawH) / 2 + oy;
+      tctx.drawImage(cropState.img, x, y, drawW, drawH);
+      transparent.toBlob(blob => {
+        adjustedPhotoBlob = blob;
+        renderThumb();
+        schedulePreview(120);
+      }, 'image/png');
+    } else {
+      composed.toBlob(blob => {
+        adjustedPhotoBlob = blob;
+        renderThumb();
+        schedulePreview(120);
+      }, 'image/jpeg', 0.95);
+    }
+  }
+}
+
+// Drag to pan
+(function setupCropInteractions(){
+  const stage = document.getElementById('crop-stage');
+  if (!stage) return;
+  function start(x, y){ cropState.dragging = true; cropState.lastX = x; cropState.lastY = y; stage.classList.add('dragging'); }
+  function move(x, y){
+    if (!cropState.dragging) return;
+    cropState.offsetX += (x - cropState.lastX);
+    cropState.offsetY += (y - cropState.lastY);
+    cropState.lastX = x; cropState.lastY = y;
+    drawStage();
+  }
+  function end(){ cropState.dragging = false; stage.classList.remove('dragging'); }
+
+  stage.addEventListener('mousedown', e => start(e.clientX, e.clientY));
+  window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+  window.addEventListener('mouseup', end);
+  stage.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY); }, {passive:true});
+  stage.addEventListener('touchmove', e => { const t = e.touches[0]; move(t.clientX, t.clientY); e.preventDefault(); }, {passive:false});
+  stage.addEventListener('touchend', end);
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const z = cropState.zoom - e.deltaY * 0.002;
+    cropState.zoom = Math.max(cropState.minZoom, Math.min(4, z));
+    document.getElementById('crop-zoom').value = cropState.zoom;
+    drawStage();
+  }, {passive:false});
+
+  const zoomSlider = document.getElementById('crop-zoom');
+  if (zoomSlider) zoomSlider.addEventListener('input', e => {
+    cropState.zoom = parseFloat(e.target.value);
+    drawStage();
+  });
+})();
+
+function handleCsvSelect(input) {
+  if (!input.files[0]) return;
+  document.getElementById('b-csv-name').textContent = input.files[0].name;
+  document.getElementById('b-csv-zone').classList.add('has-file');
+  const fd = new FormData();
+  fd.append('csv_file', input.files[0]);
+  fetch('/preview_csv', {method:'POST', body:fd}).then(r => r.json()).then(data => {
+    if (data.error) return;
+    document.getElementById('csv-preview').style.display = 'block';
+  });
+}
+
+function handlePhotosSelect(input) {
+  const count = input.files.length;
+  document.getElementById('b-photos-name').textContent = count + ' photo' + (count !== 1 ? 's' : '') + ' selected';
+  document.getElementById('b-photos-zone').classList.add('has-file');
+  const names = Array.from(input.files).map(f => f.name).slice(0, 5);
+  const info  = document.getElementById('photos-info');
+  info.innerHTML = '<strong>Selected:</strong> ' + names.join(', ') + (count > 5 ? ` and ${count-5} more` : '');
+  info.style.display = 'block';
+}
+
+function showAlert(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className   = 'alert ' + type;
+  el.style.display = 'block';
+}
+
+function setLoading(btnId, loading, label) {
+  const btn    = document.getElementById(btnId);
+  btn.disabled = loading;
+  btn.innerHTML = loading ? '<div class="spinner"></div> Generating\u2026' : label;
+}
+
+// ── Single badge generation ───────────────────────────────────────────────────
+
+// Rotate an image Blob 90° clockwise on a canvas and return a new PNG Blob.
+// Used to pre-rotate photos into the badge PDF's landscape coordinate space
+// before sending to the server, so make_circle_photo needs no rotation itself.
+function rotateCW90(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement('canvas');
+      canvas.width  = img.height;
+      canvas.height = img.width;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(Math.PI / 2);   // 90° CW
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      canvas.toBlob(resolve, 'image/png');
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+async function generateSingle() {
+  const name    = document.getElementById('s-name').value.trim();
+  const emp_id  = document.getElementById('s-id').value.trim();
+  const tenure  = document.getElementById('s-tenure').value || '0';
+  const company = document.getElementById('s-company').value;
+  const rawPhoto = document.getElementById('s-photo').files[0];
+  const normPhoto = document.getElementById('s-photo')._normalisedFile || rawPhoto;
+  // Use the repositioned crop if the user adjusted it, otherwise the normalised original.
+  // Preserve the blob's real type — closeAdjust saves PNG in precut mode to keep
+  // transparency, so wrapping it as JPEG would flatten the alpha to black.
+  const photo = adjustedPhotoBlob
+                  ? new File([adjustedPhotoBlob],
+                             adjustedPhotoBlob.type === 'image/png' ? 'photo.png' : 'photo.jpg',
+                             {type: adjustedPhotoBlob.type || 'image/jpeg'})
+                  : normPhoto;
+  document.getElementById('s-alert').style.display = 'none';
+  if (!name || !emp_id || !photo) {
+    showAlert('s-alert', 'Please fill in all fields and choose a photo.', 'error');
+    return;
+  }
+  setLoading('s-btn', true);
+  const fd = new FormData();
+  fd.append('name',        name);
+  fd.append('employee_id', emp_id);
+  fd.append('tenure',      tenure);
+  fd.append('company',     company);
+  fd.append('photo',       photo);
+  fd.append('bg_colour',   document.getElementById('s-bg-enabled').checked
+                             ? document.getElementById('s-bg-colour-text').value : '');
+  try {
+    const bgModeWasm   = document.getElementById('s-mode-wasm')   && document.getElementById('s-mode-wasm').checked   && document.getElementById('s-bg-enabled').checked;
+    const bgModePrecut = document.getElementById('s-mode-precut') && document.getElementById('s-mode-precut').checked;
+
+    if (bgModePrecut) {
+      // Ensure we have a bg_colour even if checkbox was unchecked
+      if (!fd.get('bg_colour')) fd.set('bg_colour', document.getElementById('s-bg-colour-text').value);
+      // Already cut out — send straight to /wasm_bg_removal for gradient compositing only
+      setLoading('s-btn', true, 'Adding background...');
+      const pfd = new FormData();
+      pfd.append('image', photo, 'photo.png');
+      pfd.append('bg_colour', fd.get('bg_colour'));
+      const pr = await fetch('/wasm_bg_removal', {method:'POST', body:pfd});
+      if (!pr.ok) throw new Error('Background compositing failed');
+      const compositedBlob = await pr.blob();
+      fd.delete('bg_colour');
+      fd.delete('photo');
+      fd.append('photo', compositedBlob, 'photo.jpg');
+      setLoading('s-btn', true, 'Generating badge...');
+    } else if (bgModeWasm && fd.get('bg_colour')) {
+      setLoading('s-btn', true, 'Removing background...');
+      const compositedBlob = await removeBackgroundWasm(photo, fd.get('bg_colour'), 's-wasm-status');
+      fd.delete('bg_colour');
+      fd.delete('photo');
+      fd.append('photo', compositedBlob, 'photo.jpg');
+      setLoading('s-btn', true, 'Generating badge...');
+    }
+    // Pre-rotate photo 90° CW into the badge PDF's landscape coordinate space.
+    // The server's make_circle_photo places it as-is; this ensures it appears
+    // upright regardless of EXIF correction, WASM, precut, or adjust paths.
+    const finalPhotoBadge = fd.get('photo');
+    const rotatedBlob = await rotateCW90(finalPhotoBadge);
+    fd.delete('photo');
+    fd.append('photo', rotatedBlob, 'photo.png');
+
+    const resp = await fetch('/generate/single', {method:'POST', body:fd});
+    if (!resp.ok) {
+      const e = await resp.json();
+      showAlert('s-alert', e.error || 'Generation failed.', 'error');
+      return;
+    }
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = emp_id + '_' + name.replace(/ /g,'_') + '.pdf';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    showAlert('s-alert', e.message?.includes('fetch') ? 'Request timed out. If background removal is enabled, the model may still be downloading — check the terminal window and try again in a moment.' : ('Error: ' + e.message), 'error');
+  } finally {
+    setLoading('s-btn', false,
+      '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download badge PDF');
+  }
+}
+
+// ── Bulk badge generation with live progress ──────────────────────────────────
+async function generateBulk() {
+  const csvFile   = document.getElementById('b-csv').files[0];
+  const photos    = document.getElementById('b-photos').files;
+  const company   = document.getElementById('b-company').value;
+  const bgEnabled = document.getElementById('b-bg-enabled').checked;
+  const bgColour  = document.getElementById('b-bg-colour-text').value;
+
+  if (!csvFile)       { showAlert('b-alert', 'Please upload a CSV file.', 'error');         return; }
+  if (!photos.length) { showAlert('b-alert', 'Please upload at least one photo.', 'error'); return; }
+
+  document.getElementById('b-alert').style.display = 'none';
+  setLoading('b-btn', true, 'Generating\u2026');
+
+  const bModeWasm   = document.getElementById('b-mode-wasm')   && document.getElementById('b-mode-wasm').checked;
+  const bModePrecut = document.getElementById('b-mode-precut') && document.getElementById('b-mode-precut').checked;
+
+  const fd = new FormData();
+  fd.append('csv_file', csvFile);
+
+  if (bModeWasm && bgEnabled && bgColour) {
+    // In-browser WASM removal — process each photo client-side before sending
+    const statusEl = document.getElementById('b-wasm-status');
+    if (statusEl) { statusEl.style.display='block'; statusEl.textContent='⏳ Loading AI model...'; }
+    for (let pi = 0; pi < photos.length; pi++) {
+      if (statusEl) statusEl.textContent = '🖼 Processing photo ' + (pi+1) + ' of ' + photos.length + ' (in-browser)...';
+      try {
+        const composited = await removeBackgroundWasm(photos[pi], bgColour, 'b-wasm-status');
+        fd.append('photos', composited, photos[pi].name.replace(/\.[^.]+$/, '.jpg'));
+      } catch(e) {
+        fd.append('photos', photos[pi]);
+      }
+    }
+    if (statusEl) statusEl.style.display='none';
+    fd.append('bg_colour', '');  // already composited client-side
+  } else if (bModePrecut) {
+    // Already cut out — send PNGs as-is, server composites gradient only
+    for (const p of photos) fd.append('photos', p);
+    fd.append('bg_colour', bgColour);  // server will composite this colour
+    fd.append('bg_precut', '1');       // flag so server skips removal step
+  } else {
+    for (const p of photos) fd.append('photos', p);
+    fd.append('bg_colour', bgEnabled ? bgColour : '');
+  }
+  fd.append('company', company);
+
+  const wrap  = document.getElementById('b-progress-wrap');
+  const bar   = document.getElementById('b-progress-bar');
+  const label = document.getElementById('b-progress-label');
+  const count = document.getElementById('b-progress-count');
+  wrap.style.display   = 'block';
+  bar.style.width      = '100%';
+  bar.style.background = 'var(--accent)';
+  bar.classList.add('indeterminate');
+  label.textContent    = 'Generating badges\u2026 this may take a minute for large batches';
+  count.textContent    = '';
+
+  try {
+    // Single request — generates all badges and returns the zip directly.
+    // (Avoids the streaming-response connection that could hang on the dev server.)
+    const resp = await fetch('/generate/bulk', {method:'POST', body:fd});
+    if (!resp.ok) {
+      let msg = 'Generation failed.';
+      try { const e = await resp.json(); msg = e.error || msg; } catch(_) {}
+      showAlert('b-alert', msg, 'error');
+      bar.classList.remove('indeterminate');
+      return;
+    }
+
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'badges.zip';
+    a.click();
+    URL.revokeObjectURL(url);
+
+    bar.classList.remove('indeterminate');
+    bar.style.width      = '100%';
+    bar.style.background = '#8AC200';
+    label.textContent    = '\u2713 Badges downloaded';
+    count.textContent    = '';
+
+    const warnings = resp.headers.get('X-Badge-Warnings');
+    if (warnings) {
+      try {
+        const list = JSON.parse(warnings);
+        showAlert('b-alert', 'Some badges were skipped: ' + list.join('; '), 'warning');
+      } catch(_) {
+        showAlert('b-alert', 'Some badges could not be generated.', 'warning');
+      }
+    }
+  } catch(e) {
+    bar.classList.remove('indeterminate');
+    showAlert('b-alert', 'Generation failed: ' + e.message, 'error');
+  } finally {
+    setLoading('b-btn', false,
+      '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download badges ZIP');
+  }
+}
+
+
+
+// Show/hide Export Photo button: visible whenever bg replacement is enabled
+function updateExportPhotoBtn() {
+  const btn  = document.getElementById('s-export-photo-btn');
+  const bgOn = document.getElementById('s-bg-enabled').checked;
+  if (btn) btn.style.display = bgOn ? 'flex' : 'none';
+}
+document.getElementById('s-bg-enabled').addEventListener('change', updateExportPhotoBtn);
+document.getElementById('s-mode-precut').addEventListener('change', updateExportPhotoBtn);
+document.getElementById('s-mode-wasm').addEventListener('change', updateExportPhotoBtn);
+updateExportPhotoBtn(); // set initial state
+
+async function exportPhoto() {
+  const name   = document.getElementById('s-name').value.trim();
+  const emp_id = document.getElementById('s-id').value.trim();
+  const rawPhoto = document.getElementById('s-photo').files[0];
+  const normPhoto = document.getElementById('s-photo')._normalisedFile || rawPhoto;
+  const photo  = adjustedPhotoBlob
+                   ? new File([adjustedPhotoBlob],
+                              adjustedPhotoBlob.type === 'image/png' ? 'photo.png' : 'photo.jpg',
+                              {type: adjustedPhotoBlob.type || 'image/jpeg'})
+                   : normPhoto;
+  if (!photo) { showAlert('s-alert', 'Please choose a photo first.', 'error'); return; }
+
+  const btn = document.getElementById('s-export-photo-btn');
+  const origHTML = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '⏳ Processing...';
+
+  try {
+    const bgEnabled   = document.getElementById('s-bg-enabled').checked;
+    const bgColour    = document.getElementById('s-bg-colour-text').value;
+    const modeWasm    = document.getElementById('s-mode-wasm')   && document.getElementById('s-mode-wasm').checked;
+    const modePrecut  = document.getElementById('s-mode-precut') && document.getElementById('s-mode-precut').checked;
+
+    let finalPhoto = photo;
+
+    if (modePrecut) {
+      // Already cut out — composite gradient using selected bg colour
+      btn.innerHTML = '⏳ Adding background...';
+      const pfd = new FormData();
+      pfd.append('image', photo, 'photo.png');
+      pfd.append('bg_colour', bgColour);
+      const pr = await fetch('/wasm_bg_removal', {method:'POST', body:pfd});
+      if (!pr.ok) throw new Error('Background compositing failed');
+      finalPhoto = new File([await pr.blob()], 'photo.jpg', {type:'image/jpeg'});
+    } else if (bgEnabled && modeWasm) {
+      // WASM path: remove bg client-side first, then send composited result
+      btn.innerHTML = '⏳ Removing background...';
+      const composited = await removeBackgroundWasm(photo, bgColour, 's-wasm-status');
+      finalPhoto = new File([composited], 'photo.jpg', {type:'image/jpeg'});
+    }
+
+    const fd = new FormData();
+    fd.append('photo',       finalPhoto);
+    fd.append('name',        name);
+    fd.append('employee_id', emp_id);
+    // bg_colour is empty for WASM/precut since bg is already composited client-side
+    fd.append('bg_colour',   (bgEnabled && !modeWasm && !modePrecut) ? bgColour : '');
+
+    const resp = await fetch('/export/photo', {method:'POST', body:fd});
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.error || 'Export failed');
+    }
+    const blob = await resp.blob();
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    // Use the original uploaded filename, with .jpg extension
+    const origName   = rawPhoto ? rawPhoto.name.replace(/\.[^.]+$/, '') : 'photo';
+    a.href     = url;
+    a.download = origName + '.jpg';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) {
+    showAlert('s-alert', 'Photo export failed: ' + e.message, 'error');
+  } finally {
+    btn.disabled  = false;
+    btn.innerHTML = origHTML;
+  }
+}
+
+
+
+  // ── MediaPipe WASM background removal ────────────────────────────────────────
+let wasmSegmenter = null;
+let wasmLoading   = false;
+
+async function loadWasmSegmenter(statusId) {
+  const statusEl = document.getElementById(statusId);
+  if (wasmSegmenter) { if(statusEl) statusEl.style.display='none'; return wasmSegmenter; }
+  if (wasmLoading) { return null; }
+  wasmLoading = true;
+  if (statusEl) { statusEl.style.display='block'; statusEl.textContent='⏳ Loading AI model (~360 KB, one-time)...'; }
+
+  try {
+    // Wait for the module script to finish loading (max 15s)
+    for (let i = 0; i < 150; i++) {
+      if (window._mediapipeError) throw new Error('MediaPipe failed to load: ' + window._mediapipeError);
+      if (window._mediapipeReady && window.MP_ImageSegmenter) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    if (!window._mediapipeReady) throw new Error('MediaPipe timed out. Check your network connection.');
+
+    const IS = window.MP_ImageSegmenter;
+    const FR = window.MP_FilesetResolver;
+    if (!IS || !FR) throw new Error('MediaPipe failed to load. Please check your network connection.');
+
+    const visionFiles = await FR.forVisionTasks(
+      'https://unpkg.com/@mediapipe/tasks-vision@0.10.35/wasm'
+    );
+    wasmSegmenter = await IS.createFromOptions(visionFiles, {
+      baseOptions: {
+        modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite',
+        delegate: 'CPU'
+      },
+      outputCategoryMask: true,
+      outputConfidenceMasks: false,
+      runningMode: 'IMAGE'
+    });
+    if (statusEl) { statusEl.textContent='✓ AI model ready'; setTimeout(()=>statusEl.style.display='none', 2000); }
+    return wasmSegmenter;
+  } catch(err) {
+    if (statusEl) { statusEl.style.display='block'; statusEl.textContent='⚠ Could not load model: ' + err.message; }
+    wasmLoading = false;
+    return null;
+  }
+}
+
+async function removeBackgroundWasm(imageFile, bgColour, statusId) {
+  const seg = await loadWasmSegmenter(statusId || 's-wasm-status');
+  if (!seg) throw new Error('WASM model not available');
+
+  // Draw photo onto an offscreen canvas.
+  // Use imageOrientation:'none' so the browser doesn't re-apply EXIF rotation —
+  // normaliseOrientation() has already physically corrected the pixel data.
+  const img     = await createImageBitmap(imageFile, { imageOrientation: 'none' });
+  const canvas  = new OffscreenCanvas(img.width, img.height);
+  const ctx     = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0);
+  const imageData = ctx.getImageData(0, 0, img.width, img.height);
+
+  // Run segmentation - synchronous call returns result via callback
+  return new Promise((resolve, reject) => {
+    try {
+      seg.segment(canvas, (result) => {
+        try {
+          const mask = result.categoryMask.getAsUint8Array();
+          // Apply mask: mask value > 0 = person, 0 = background
+          const pixels = imageData.data;
+          for (let i = 0; i < mask.length; i++) {
+            pixels[i * 4 + 3] = mask[i] === 0 ? 255 : 0;  // 0=person, 1=background
+          }
+          ctx.putImageData(imageData, 0, 0);
+
+          // Convert to blob and send to server for gradient compositing
+          canvas.convertToBlob({ type: 'image/png' }).then(blob => {
+            const fd = new FormData();
+            fd.append('image', blob, 'subject.png');
+            fd.append('bg_colour', bgColour);
+            fetch('/wasm_bg_removal', { method: 'POST', body: fd })
+              .then(r => { if (!r.ok) throw new Error('Server error'); return r.blob(); })
+              .then(resolve)
+              .catch(reject);
+          });
+        } catch(e) { reject(e); }
+      });
+    } catch(e) { reject(e); }
+  });
+}
+
+// Pre-load the WASM model when the user selects in-browser mode
+document.getElementById('s-mode-wasm').addEventListener('change', () => {
+  if (document.getElementById('s-bg-enabled').checked) {
+    loadWasmSegmenter('s-wasm-status');
+  }
+});
+document.getElementById('b-mode-wasm').addEventListener('change', () => {
+  document.getElementById('b-wasm-status').style.display = 'none';
+  document.getElementById('b-bg-controls').style.display = 'flex';
+  if (document.getElementById('b-bg-enabled').checked) {
+    loadWasmSegmenter('b-wasm-status');
+  }
+});
+document.getElementById('b-mode-precut').addEventListener('change', () => {
+  // Precut: always needs a bg colour for compositing, so show controls
+  document.getElementById('b-wasm-status').style.display = 'none';
+  document.getElementById('b-bg-controls').style.display = 'flex';
+  // Auto-enable bg replacement since that's the whole point of precut
+  document.getElementById('b-bg-enabled').checked = true;
+});
+
+// ── Colour picker <-> text field sync ────────────────────────────────────────
+function lightenHex(hex, f) {
+    const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
+    return '#'+[r,g,b].map(c=>Math.round(c+(255-c)*f).toString(16).padStart(2,'0')).join('');
+  }
+  function updateGradPreview(pfx, hex) {
+    const p=document.getElementById(pfx+'-gradient-preview');
+    if(p) p.style.background='radial-gradient(circle,'+lightenHex(hex,0.60)+' 0%,'+hex+' 100%)';
+  }
+  function syncColour(prefix, source) {
+    const picker = document.getElementById(prefix + '-bg-colour-picker');
+    const text   = document.getElementById(prefix + '-bg-colour-text');
+    if (source === 'text') {
+      if (/^#[0-9a-fA-F]{6}$/.test(text.value)) { picker.value = text.value; updateGradPreview(prefix, text.value); }
+    } else {
+      text.value = picker.value; updateGradPreview(prefix, picker.value);
+    }
+  }
+document.getElementById('s-bg-colour-picker').addEventListener('input', () => { syncColour('s', 'picker'); schedulePreview(500); });
+document.getElementById('b-bg-colour-picker').addEventListener('input', () => syncColour('b', 'picker'));
+</script>
+<script type="module">
+  try {
+    const { ImageSegmenter, FilesetResolver } =
+      await import('https://unpkg.com/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs');
+    window.MP_ImageSegmenter  = ImageSegmenter;
+    window.MP_FilesetResolver = FilesetResolver;
+    window._mediapipeReady    = true;
+  } catch(e) {
+    window._mediapipeError = e.message;
+  }
+</script>
+</body>
+</html>
