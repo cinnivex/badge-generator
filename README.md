@@ -55,7 +55,7 @@ these platforms read it directly.
 **Any host, manually:**
 ```bash
 pip install -r requirements.txt
-gunicorn app:app --workers 2 --threads 4 --timeout 300 --bind 0.0.0.0:$PORT
+gunicorn app:app --workers 1 --threads 4 --timeout 300 --bind 0.0.0.0:$PORT
 ```
 
 Notes:
